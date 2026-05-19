@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { apiFetch, decodeJwtPayload, getToken } from '../lib/api'
+import { getErrorMessage } from '../lib/errors'
 import type { Material } from '../lib/types'
 
 export default function MaterialsPage() {
@@ -12,13 +13,30 @@ export default function MaterialsPage() {
   const [editId, setEditId] = useState<number | null>(null)
   const [editThreshold, setEditThreshold] = useState('')
 
-  const canCreate = useMemo(() => {
+  const isAdmin = useMemo(() => {
     const t = getToken()
-    const role = t ? (decodeJwtPayload(t)?.role as string | undefined) : undefined
-    return role === 'admin'
+    return t ? decodeJwtPayload(t)?.role === 'admin' : false
   }, [])
 
-  if (!canCreate) {
+  const refresh = useCallback(async () => {
+    setLoading(true)
+    try {
+      const data = await apiFetch<Material[]>('/materials')
+      setMaterials(data)
+      setError(null)
+    } catch (e: unknown) {
+      setError(getErrorMessage(e, 'Failed to load materials'))
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!isAdmin) return
+    void refresh()
+  }, [isAdmin, refresh])
+
+  if (!isAdmin) {
     return (
       <div className="page">
         <div className="card">
@@ -28,23 +46,6 @@ export default function MaterialsPage() {
       </div>
     )
   }
-
-  async function refresh() {
-    setLoading(true)
-    try {
-      const data = await apiFetch<Material[]>('/materials')
-      setMaterials(data)
-      setError(null)
-    } catch (e: any) {
-      setError(e?.message ?? 'Failed to load materials')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  useEffect(() => {
-    refresh()
-  }, [])
 
   return (
     <div className="page">
@@ -141,11 +142,11 @@ export default function MaterialsPage() {
                 <tr
                   key={m.id}
                   onClick={() => {
-                    if (!canCreate) return
+                    if (!isAdmin) return
                     setEditId(m.id)
                     setEditThreshold(String(m.low_stock_threshold ?? 0))
                   }}
-                  style={{ cursor: canCreate ? 'pointer' : undefined }}
+                  style={{ cursor: isAdmin ? 'pointer' : undefined }}
                 >
                   <td style={{ fontWeight: 600 }}>{m.name}</td>
                   <td className="muted">{m.unit}</td>

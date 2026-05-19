@@ -1,29 +1,26 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { LoginCredits } from '../components/AppCredits'
 import { apiFetch, decodeJwtPayload, login, setToken } from '../lib/api'
+import { getErrorMessage } from '../lib/errors'
+import type { LoginRedirectState } from '../lib/router'
 import type { Project } from '../lib/types'
 
 export default function LoginPage() {
   const navigate = useNavigate()
-  const loc = useLocation() as any
-  const nextPath = loc?.state?.from ?? '/'
+  const location = useLocation()
+  const redirectState = location.state as LoginRedirectState | null
+  const nextPath = redirectState?.from ?? '/'
 
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const hint = useMemo(() => {
-    return 'Use your assigned credentials'
-  }, [username])
-
   return (
     <div className="page">
-      <div className="card" style={{ maxWidth: 520, marginInline: 'auto' }}>
-        <h1 style={{ marginTop: 0 }}>Log in</h1>
-        <p className="muted" style={{ marginTop: -6 }}>
-          BA Tongol Realty cost dashboard — inventory, budget, and progress by project.
-        </p>
+      <div className="card loginCard">
+        <h1 className="loginTitle">Log in</h1>
 
         <form
           className="form"
@@ -36,7 +33,6 @@ export default function LoginPage() {
               setToken(token)
               const payload = decodeJwtPayload(token)
               if (!payload?.sub) throw new Error('Invalid token returned by server')
-              // If we weren't redirected to a specific page, land on the first accessible project.
               if (!nextPath || nextPath === '/' || nextPath === '/p/default') {
                 const projects = await apiFetch<Project[]>('/projects')
                 const first = projects?.[0]
@@ -45,22 +41,28 @@ export default function LoginPage() {
               } else {
                 navigate(nextPath)
               }
-            } catch (err: any) {
-              setError(err?.message ?? 'Login failed')
+            } catch (err: unknown) {
+              setError(getErrorMessage(err, 'Login failed'))
             } finally {
               setLoading(false)
             }
           }}
         >
           <div className="field">
-            <label>Username</label>
-            <input value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" />
-            <div className="hint">{hint}</div>
+            <label htmlFor="username">Username</label>
+            <input
+              id="username"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              autoComplete="username"
+            />
+            <div className="hint">Use your assigned credentials</div>
           </div>
 
           <div className="field">
-            <label>Password</label>
+            <label htmlFor="password">Password</label>
             <input
+              id="password"
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -70,17 +72,18 @@ export default function LoginPage() {
 
           {error ? <div className="alert alertError">{error}</div> : null}
 
-          <button className="btn btnPrimary" disabled={loading}>
+          <button type="submit" className="btn btnPrimary" disabled={loading}>
             {loading ? 'Signing in…' : 'Sign in'}
           </button>
 
-          <div className="muted" style={{ marginTop: 10 }}>
+          <div className="muted loginApiHint">
             API base is configured with <code>VITE_API_BASE</code>. See{' '}
             <Link to="/reports">Reports</Link> after login for CSV exports.
           </div>
         </form>
+
+        <LoginCredits />
       </div>
     </div>
   )
 }
-

@@ -1,4 +1,4 @@
-# LotLedger — BA Tongol Realty (cost monitoring)
+# B.U.H.O.S — Budget, Update, and Housing Oversight System (BA Tongol Realty)
 
 Web app for **BA Tongol Realty**: multi-project material cost monitoring (inventory, budget, progress). Frontend uses a green / yellow / white brand theme.
 
@@ -17,14 +17,30 @@ pip install -r requirements.txt
 - Backend API and database live in `backend/`.
 - Frontend UI lives in `frontend/` (Vite + React).
 
-## Run the API (dev)
+## Run locally (API + frontend)
+
+From the repo root (requires `.venv` and `frontend/node_modules`):
+
+```bash
+chmod +x dev.sh   # once
+./dev.sh
+```
+
+- API: http://127.0.0.1:8000  
+- UI: http://localhost:5173/
+
+`dev.sh` creates `frontend/.env` from `.env.example` if missing. Press **Ctrl+C** to stop both processes.
+
+### Run separately
+
+**API:**
 
 ```bash
 . .venv/bin/activate
 uvicorn backend.app.main:app --reload --port 8000
 ```
 
-## Run the frontend (dev)
+**Frontend:**
 
 ```bash
 cd frontend

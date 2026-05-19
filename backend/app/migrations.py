@@ -83,9 +83,16 @@ def _ensure_default_project(session: Session) -> int:
     row = session.connection().execute(text("SELECT id FROM project WHERE slug = 'default'")).first()
     if row is not None:
         return int(row[0])
-    session.exec(
-        text("INSERT INTO project (slug, name, created_at) VALUES ('default', 'Default', CURRENT_TIMESTAMP)")
-    )
+    # Match SQLModel schema: newer tables may have NOT NULL columns beyond slug/name/created_at.
+    cols: list[str] = ["slug", "name", "created_at"]
+    vals: list[str] = ["'default'", "'Default'", "CURRENT_TIMESTAMP"]
+    if _column_exists(session, "project", "location"):
+        cols.append("location")
+        vals.append("''")
+    if _column_exists(session, "project", "original_total_contract_price"):
+        cols.append("original_total_contract_price")
+        vals.append("0")
+    session.exec(text(f"INSERT INTO project ({', '.join(cols)}) VALUES ({', '.join(vals)})"))
     session.commit()
     row2 = session.connection().execute(text("SELECT id FROM project WHERE slug = 'default'")).first()
     return int(row2[0])

@@ -1,11 +1,26 @@
 import { Link, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router-dom'
-import type { NavLinkRenderProps } from 'react-router-dom'
 import { useEffect, useMemo, useState } from 'react'
+import { APP_NAME, APP_NAME_FULL, COMPANY_LINE } from '../appMeta'
+import { AppFooter } from './AppCredits'
 import { apiFetch, decodeJwtPayload, getToken, setToken } from '../lib/api'
+import { classNames } from '../lib/classNames'
 import type { Project } from '../lib/types'
 
-function classNames(...xs: Array<string | false | null | undefined>) {
-  return xs.filter(Boolean).join(' ')
+const navLinkClass = ({ isActive }: { isActive: boolean }) =>
+  classNames('navItem', isActive && 'navItemActive')
+
+const DEFAULT_PROJECT: Project = {
+  id: 0,
+  slug: 'default',
+  name: 'Default',
+  location: '',
+  original_total_contract_price: 0,
+  planned_cost_total: 0,
+  delivered_cost_total: 0,
+  start_date: null,
+  target_end_date: null,
+  created_at: '',
+  variation_orders: [],
 }
 
 export default function Layout() {
@@ -14,20 +29,27 @@ export default function Layout() {
   const { projectSlug } = useParams()
   const token = getToken()
   const payload = token ? decodeJwtPayload(token) : null
-  const role = payload?.role as string | undefined
-  const username = payload?.sub as string | undefined
+  const role = payload?.role
+  const username = payload?.sub
 
   const [projects, setProjects] = useState<Project[]>([])
   const activeProjectSlug = projectSlug || 'default'
 
   useEffect(() => {
-    if (!token) {
-      setProjects([])
-      return
-    }
+    if (!token) return
+
+    let cancelled = false
     apiFetch<Project[]>('/projects')
-      .then((ps) => setProjects(ps))
-      .catch(() => setProjects([]))
+      .then((ps) => {
+        if (!cancelled) setProjects(ps)
+      })
+      .catch(() => {
+        if (!cancelled) setProjects([])
+      })
+
+    return () => {
+      cancelled = true
+    }
   }, [token])
 
   const projectOptions = useMemo(() => {
@@ -38,20 +60,8 @@ export default function Layout() {
       seen.add(p.slug)
       out.push(p)
     }
-    if (!out.find((p) => p.slug === 'default')) {
-      out.unshift({
-        id: 0,
-        slug: 'default',
-        name: 'Default',
-        location: '',
-        original_total_contract_price: 0,
-        planned_cost_total: 0,
-        delivered_cost_total: 0,
-        start_date: null,
-        target_end_date: null,
-        created_at: '',
-        variation_orders: [],
-      })
+    if (!out.some((p) => p.slug === 'default')) {
+      out.unshift(DEFAULT_PROJECT)
     }
     return out
   }, [projects])
@@ -60,7 +70,6 @@ export default function Layout() {
     const current = loc.pathname
     if (current.startsWith('/p/')) {
       const parts = current.split('/')
-      // ['', 'p', '{slug}', ...rest]
       if (parts.length >= 3) parts[2] = nextSlug
       navigate(parts.join('/'))
       return
@@ -71,8 +80,12 @@ export default function Layout() {
   return (
     <div className="appShell">
       <header className="topbar">
-        <Link to={`/p/${activeProjectSlug}`} className="brand">
-          LotLedger — BA Tongol Realty
+        <Link to={`/p/${activeProjectSlug}`} className="brand" title={`${APP_NAME} — ${APP_NAME_FULL}`}>
+          <span className="brandTitle">{APP_NAME}</span>
+          <span className="brandSubStack">
+            <span className="brandSubFull">{APP_NAME_FULL}</span>
+            <span className="brandSubCompany">{COMPANY_LINE}</span>
+          </span>
         </Link>
         <div className="topbarRight">
           {token ? (
@@ -80,8 +93,7 @@ export default function Layout() {
               <select
                 value={activeProjectSlug}
                 onChange={(e) => navigateToProject(e.target.value)}
-                className="btn"
-                style={{ padding: '8px 10px' }}
+                className="btn projectSelect"
                 aria-label="Active project"
                 title="Active project"
               >
@@ -96,6 +108,7 @@ export default function Layout() {
                 <div className="userChipSub">{role ?? 'role'}</div>
               </div>
               <button
+                type="button"
                 className="btn btnGhost"
                 onClick={() => {
                   setToken(null)
@@ -115,58 +128,34 @@ export default function Layout() {
 
       <div className="body">
         <aside className="sidebar">
-          <NavLink
-            to={`/p/${activeProjectSlug}`}
-            end
-            className={({ isActive }: NavLinkRenderProps) => classNames('navItem', isActive && 'navItemActive')}
-          >
+          <NavLink to={`/p/${activeProjectSlug}`} end className={navLinkClass}>
             Dashboard
           </NavLink>
-          <NavLink
-            to="/materials"
-            className={({ isActive }: NavLinkRenderProps) => classNames('navItem', isActive && 'navItemActive')}
-            style={{ display: role === 'admin' ? undefined : 'none' }}
-          >
-            Materials
-          </NavLink>
           {role === 'admin' ? (
-            <NavLink
-              to="/projects"
-              className={({ isActive }: NavLinkRenderProps) => classNames('navItem', isActive && 'navItemActive')}
-            >
+            <NavLink to="/materials" className={navLinkClass}>
+              Materials
+            </NavLink>
+          ) : null}
+          {role === 'admin' ? (
+            <NavLink to="/projects" className={navLinkClass}>
               Projects (Admin)
             </NavLink>
           ) : null}
           {role === 'admin' ? (
-            <NavLink
-              to="/users"
-              className={({ isActive }: NavLinkRenderProps) => classNames('navItem', isActive && 'navItemActive')}
-            >
+            <NavLink to="/users" className={navLinkClass}>
               Users (Admin)
             </NavLink>
           ) : null}
-          <NavLink
-            to={`/p/${activeProjectSlug}/planning`}
-            className={({ isActive }: NavLinkRenderProps) => classNames('navItem', isActive && 'navItemActive')}
-          >
+          <NavLink to={`/p/${activeProjectSlug}/planning`} className={navLinkClass}>
             Budgeted (BOM)
           </NavLink>
-          <NavLink
-            to={`/p/${activeProjectSlug}/deliveries`}
-            className={({ isActive }: NavLinkRenderProps) => classNames('navItem', isActive && 'navItemActive')}
-          >
+          <NavLink to={`/p/${activeProjectSlug}/deliveries`} className={navLinkClass}>
             Deliveries
           </NavLink>
-          <NavLink
-            to={`/p/${activeProjectSlug}/usage`}
-            className={({ isActive }: NavLinkRenderProps) => classNames('navItem', isActive && 'navItemActive')}
-          >
+          <NavLink to={`/p/${activeProjectSlug}/usage`} className={navLinkClass}>
             Daily Usage
           </NavLink>
-          <NavLink
-            to={`/p/${activeProjectSlug}/reports`}
-            className={({ isActive }: NavLinkRenderProps) => classNames('navItem', isActive && 'navItemActive')}
-          >
+          <NavLink to={`/p/${activeProjectSlug}/reports`} className={navLinkClass}>
             Reports
           </NavLink>
         </aside>
@@ -175,7 +164,8 @@ export default function Layout() {
           <Outlet />
         </main>
       </div>
+
+      <AppFooter />
     </div>
   )
 }
-

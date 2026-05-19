@@ -1,5 +1,11 @@
 export type Role = 'admin' | 'site_engineer' | 'management'
 
+export type JwtPayload = {
+  sub?: string
+  role?: Role
+  exp?: number
+}
+
 const tokenKey = 'cm_token'
 
 export function getToken(): string | null {
@@ -12,10 +18,10 @@ export function setToken(token: string | null) {
 }
 
 export function getApiBase(): string {
-  return (import.meta as any).env?.VITE_API_BASE ?? 'http://127.0.0.1:8000'
+  return import.meta.env.VITE_API_BASE ?? 'http://127.0.0.1:8000'
 }
 
-export function decodeJwtPayload(token: string): any | null {
+export function decodeJwtPayload(token: string): JwtPayload | null {
   try {
     const payload = token.split('.')[1]
     if (!payload) return null
